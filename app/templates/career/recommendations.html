@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Career Profile — AI Career Connect{% endblock %}
+
+{% block content %}
+<section class="profile-section">
+    <div class="glass-card">
+        <h1>Your Career Profile</h1>
+        <p class="subtitle">Keep this up to date for the best AI recommendations</p>
+
+        <form method="POST" action="{{ url_for('career.profile') }}">
+            <div class="form-group">
+                <label for="skills">Skills <small>(comma-separated)</small></label>
+                <input type="text" id="skills" name="skills"
+                       value="{{ career.skills if career else '' }}"
+                       placeholder="Python, Data Analysis, Machine Learning">
+            </div>
+            <div class="form-group">
+                <label for="interests">Interests <small>(comma-separated)</small></label>
+                <input type="text" id="interests" name="interests"
+                       value="{{ career.interests if career else '' }}"
+                       placeholder="AI Research, Web Development, Cloud Computing">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="experience_years">Years of Experience</label>
+                    <input type="number" id="experience_years" name="experience_years" min="0"
+                           value="{{ career.experience_years if career else 0 }}">
+                </div>
+                <div class="form-group">
+                    <label for="education">Education</label>
+                    <input type="text" id="education" name="education"
+                           value="{{ career.education if career else '' }}"
+                           placeholder="B.Tech Computer Science">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Save Profile</button>
+        </form>
+
+        {% if career %}
+        <hr>
+        <div class="profile-action">
+            <button class="btn btn-accent" id="getRecommendations">🤖 Get AI Recommendations</button>
+            <div id="recResult" class="rec-result"></div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const recBtn = document.getElementById('getRecommendations');
+    const recResult = document.getElementById('recResult');
+
+    if (recBtn) {
+        recBtn.addEventListener('click', async () => {
+            recBtn.disabled = true;
+            recBtn.textContent = '⏳ Thinking…';
+            try {
+                const res = await fetch('/career/recommend', { method: 'POST' });
+                const data = await res.json();
+                recResult.innerHTML = `<pre>${data.response || data.error}</pre>`;
+            } catch (err) {
+                recResult.textContent = 'Something went wrong.';
+            } finally {
+                recBtn.disabled = false;
+                recBtn.textContent = '🤖 Get AI Recommendations';
+            }
+        });
+    }
+</script>
+{% endblock %}

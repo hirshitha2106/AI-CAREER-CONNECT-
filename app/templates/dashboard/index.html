@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — AI Career Connect{% endblock %}
+
+{% block content %}
+<section class="dashboard">
+    <h1>Welcome, {{ current_user.username }} 👋</h1>
+
+    <!-- ─── Stats Cards ─────────────────────────────────────────── -->
+    <div class="stats-grid">
+        <div class="glass-card stat-card">
+            <span class="stat-number" id="stat-recommendations">{{ recommendations|length }}</span>
+            <span class="stat-label">Recommendations</span>
+        </div>
+        <div class="glass-card stat-card">
+            <span class="stat-number" id="stat-chats">{{ chat_count }}</span>
+            <span class="stat-label">Chat Messages</span>
+        </div>
+        <div class="glass-card stat-card">
+            <span class="stat-number" id="stat-avg-score">—</span>
+            <span class="stat-label">Avg Match Score</span>
+        </div>
+    </div>
+
+    <!-- ─── Charts ──────────────────────────────────────────────── -->
+    <div class="charts-grid">
+        <div class="glass-card chart-card">
+            <h2>Match Scores</h2>
+            <canvas id="scoreChart"></canvas>
+        </div>
+        <div class="glass-card chart-card">
+            <h2>Career Recommendations</h2>
+            <canvas id="recChart"></canvas>
+        </div>
+    </div>
+
+    <!-- ─── AI Chat ─────────────────────────────────────────────── -->
+    <div class="glass-card chat-card">
+        <h2>💬 Chat with Career AI</h2>
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="chat-input-row">
+            <input type="text" id="chatInput" placeholder="Ask about your career…" autocomplete="off">
+            <button class="btn btn-primary" id="sendBtn">Send</button>
+            <button class="btn btn-outline" id="voiceBtn" title="Voice input">🎤</button>
+        </div>
+    </div>
+
+    <!-- ─── Recent Recommendations ──────────────────────────────── -->
+    {% if recommendations %}
+    <div class="glass-card">
+        <h2>Recent Recommendations</h2>
+        <div class="rec-list">
+            {% for rec in recommendations %}
+            <div class="rec-item">
+                <div class="rec-header">
+                    <h3>{{ rec.title }}</h3>
+                    <span class="badge">{{ rec.match_score }}%</span>
+                </div>
+                <p>{{ rec.description }}</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/voice.js') }}"></script>
+{% endblock %}

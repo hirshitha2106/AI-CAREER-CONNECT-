@@ -1,0 +1,262 @@
+================================================================================
+   AI CAREER CONNECT — PROJECT STRUCTURE EXPLANATION
+   Why each folder and file exists
+================================================================================
+
+Project Root
+├── run.py
+├── config.py
+├── requirements.txt
+├── .env.example
+├── .gitignore
+├── app/
+│   ├── __init__.py
+│   ├── models/
+│   ├── routes/
+│   ├── services/
+│   ├── templates/
+│   ├── static/
+│   └── utils/
+├── migrations/
+└── tests/
+
+
+================================================================================
+ ROOT FILES
+================================================================================
+
+run.py
+  WHY:  Single entry point to start the Flask dev server.
+        Keeps startup logic separate from app configuration so you can
+        import `create_app` in tests, WSGI servers (Gunicorn), or scripts
+        without accidentally starting the server.
+
+config.py
+  WHY:  Centralises ALL configuration (DB URI, API keys, upload limits)
+        in one place.  Uses class-based configs (Development, Production,
+        Testing) so every environment has the right settings and you
+        never hard-code secrets into route files.
+
+requirements.txt
+  WHY:  Declares every Python dependency with minimum versions.
+        Anyone cloning the repo can run `pip install -r requirements.txt`
+        and get an identical environment.  This is the Python standard
+        for reproducible installs.
+
+.env.example
+  WHY:  Documents which environment variables the app requires (API keys,
+        secret key, database URL) without exposing real secrets in Git.
+        New developers copy it to `.env` and fill in their own values.
+
+.gitignore
+  WHY:  Prevents accidental commits of virtual environments, __pycache__,
+        .env files, SQLite databases, and OS junk files.
+
+
+================================================================================
+ app/  — THE FLASK APPLICATION PACKAGE
+================================================================================
+
+app/__init__.py  (Application Factory)
+  WHY:  Contains the `create_app()` factory function.  This pattern is
+        recommended by Flask's official docs because it lets you:
+        • Create multiple app instances with different configs (dev vs test).
+        • Avoid circular imports — extensions are initialised here, not at
+          module level scattered across files.
+        • Register blueprints cleanly in one place.
+
+
+--------------------------------------------------------------------------------
+ app/models/  — DATABASE MODELS
+--------------------------------------------------------------------------------
+
+  WHY THE FOLDER EXISTS:
+        Separating models into their own package keeps database schema
+        definitions isolated from business logic and routing.  Each file
+        maps to one logical domain entity, making the codebase navigable
+        as the number of tables grows.
+
+  user.py
+    WHY:  Defines the User table — username, email, hashed password.
+          Integrates with Flask-Login for session management.
+          Password hashing uses Werkzeug's battle-tested functions.
+
+  career.py
+    WHY:  Defines three career-related tables:
+          • CareerProfile — skills, interests, experience, education.
+          • Recommendation — AI-generated career suggestions with scores.
+          • ChatHistory — logs every user ↔ Mistral AI message.
+          Storing these in a DB means you can power the dynamic dashboard
+          with real data and give users historical context.
+
+
+--------------------------------------------------------------------------------
+ app/routes/  — FLASK BLUEPRINTS (URL HANDLERS)
+--------------------------------------------------------------------------------
+
+  WHY THE FOLDER EXISTS:
+        Blueprints are Flask's way of splitting a monolithic `app.py` into
+        feature-focused modules.  Each blueprint owns its own URL prefix,
+        making routes discoverable and testable in isolation.
+
+  auth.py       (/auth/*)       — Register, Login, Logout
+    WHY:  Authentication is a cross-cutting concern.  Isolating it lets
+          you swap auth strategies (e.g. OAuth) without touching career logic.
+
+  dashboard.py  (/*)            — Dynamic dashboard + /api/stats JSON
+    WHY:  The dashboard is the main landing page.  It serves both the HTML
+          view and a JSON stats endpoint that the front-end Chart.js code
+          calls to render live charts.
+
+  career.py     (/career/*)     — Profile form, AI recommendations, chat
+    WHY:  All career-specific interactions live here — updating a profile,
+          asking Mistral for suggestions, and free-form career chat.
+
+  voice.py      (/voice/*)      — Speech-to-Text upload, Text-to-Speech download
+    WHY:  Voice features require file handling (audio upload/download)
+          and external library calls.  Keeping them in their own blueprint
+          means the rest of the app stays lightweight and voice-specific
+          dependencies are easy to find.
+
+
+--------------------------------------------------------------------------------
+ app/services/  — BUSINESS LOGIC & EXTERNAL API WRAPPERS
+--------------------------------------------------------------------------------
+
+  WHY THE FOLDER EXISTS:
+        The "services" layer sits between routes and models.  Routes handle
+        HTTP; services handle *logic*.  This separation means:
+        • Routes stay thin (receive request → call service → return response).
+        • Services are reusable — e.g. `get_career_advice()` can be called
+          from a route, a CLI command, or a background job.
+        • External API changes (Mistral SDK update) only affect one file.
+
+  mistral_service.py
+    WHY:  Wraps the Mistral AI chat completions API.  Sets a system prompt
+          that positions the model as a career counsellor.  Returns plain
+          text so the caller doesn't need to know about the Mistral SDK.
+
+  stt_service.py
+    WHY:  Handles audio → text conversion using the SpeechRecognition library.
+          Automatically converts non-WAV formats (MP3, WEBM) to WAV via
+          pydub so the route just passes a file path.
+
+  tts_service.py
+    WHY:  Handles text → MP3 conversion using gTTS (Google Text-to-Speech).
+          The route calls `synthesise_speech(text, path)` and sends the
+          resulting file back to the browser.
+
+
+--------------------------------------------------------------------------------
+ app/templates/  — JINJA2 HTML TEMPLATES
+--------------------------------------------------------------------------------
+
+  WHY THE FOLDER EXISTS:
+        Flask uses Jinja2's template inheritance.  Organising templates
+        into sub-folders that mirror blueprints (auth/, dashboard/, career/)
+        makes it obvious which template belongs to which feature.
+
+  base.html
+    WHY:  The master layout — navbar, flash messages, footer, CDN imports.
+          Every other template extends this so you change the nav once
+          and it updates everywhere.
+
+  auth/login.html, auth/register.html
+    WHY:  Dedicated forms for authentication, each extending base.html.
+
+  dashboard/index.html
+    WHY:  The main dashboard with stat cards, Chart.js canvases, an AI chat
+          window, and a recommendations list.
+
+  career/recommendations.html
+    WHY:  Career profile form with an inline "Get AI Recommendations" button
+          that calls the API without a full page reload.
+
+
+--------------------------------------------------------------------------------
+ app/static/  — STATIC ASSETS (CSS, JS, IMAGES)
+--------------------------------------------------------------------------------
+
+  WHY THE FOLDER EXISTS:
+        Flask serves files from `static/` at the `/static` URL.  Keeping
+        CSS, JS, and images here follows Flask conventions and makes
+        deployment with Nginx/CDN straightforward.
+
+  css/style.css
+    WHY:  Global dark-theme stylesheet with CSS custom properties,
+          glassmorphism effects, responsive grid, and micro-animations.
+          A single well-structured CSS file avoids build-tool complexity
+          while delivering a premium look.
+
+  js/dashboard.js
+    WHY:  Fetches `/api/stats` and renders Chart.js bar + doughnut charts.
+          Also handles the chat send/receive logic on the dashboard page.
+
+  js/voice.js
+    WHY:  Uses the browser's MediaRecorder API to capture microphone audio,
+          sends it to `/voice/stt`, and populates the chat input with the
+          transcribed text.  Also provides a `playTTS()` function.
+
+  images/
+    WHY:  Reserved folder for logos, favicons, and any other static images.
+          The `.gitkeep` ensures the folder exists in Git even when empty.
+
+
+--------------------------------------------------------------------------------
+ app/utils/  — SHARED HELPER FUNCTIONS
+--------------------------------------------------------------------------------
+
+  WHY THE FOLDER EXISTS:
+        Utilities that don't belong to any single feature (decorators,
+        validators, formatters) live here.  This avoids code duplication
+        across blueprints and services.
+
+  helpers.py
+    WHY:  Contains a `@json_required` decorator (ensures JSON requests),
+          a `format_skills()` parser, and a basic `validate_email()` check.
+
+
+================================================================================
+ ADDITIONAL TOP-LEVEL DIRECTORIES
+================================================================================
+
+migrations/
+  WHY:  Created by Flask-Migrate (Alembic) when you run `flask db init`.
+        Stores auto-generated migration scripts that track every schema
+        change (add column, rename table, etc.) so you can upgrade or
+        roll back the database reproducibly.
+
+tests/
+  WHY:  Pytest-based test suite.  Each test file mirrors a blueprint:
+        • test_auth.py   — registration + login flow
+        • test_career.py — career profile & recommendations
+        • test_voice.py  — STT/TTS endpoint guards
+        Isolating tests in their own top-level directory is a Python
+        best practice that keeps production code clean.
+
+
+================================================================================
+ DESIGN PRINCIPLES BEHIND THIS STRUCTURE
+================================================================================
+
+ 1. APPLICATION FACTORY PATTERN
+    `create_app()` in app/__init__.py lets you create multiple app instances
+    with different configs — critical for testing vs production.
+
+ 2. BLUEPRINT-BASED ROUTING
+    Each feature (auth, dashboard, career, voice) gets its own blueprint
+    with its own URL prefix.  This mirrors micro-service boundaries
+    if you ever need to split the app.
+
+ 3. SERVICE LAYER SEPARATION
+    Routes are thin HTTP handlers; services contain logic.  This makes
+    it trivial to call the same logic from a CLI, background job, or test.
+
+ 4. CONFIGURATION HIERARCHY
+    .env → config.py → app factory.  Secrets never touch source code.
+
+ 5. TESTING FROM DAY ONE
+    The `tests/` directory and pytest fixtures are included from the start,
+    enforcing a test-driven mindset.
+
+================================================================================

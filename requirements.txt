@@ -1,0 +1,24 @@
+# Core
+flask>=3.0
+flask-sqlalchemy>=3.1
+flask-migrate>=4.0
+flask-login>=0.6
+
+# Environment
+python-dotenv>=1.0
+
+# AI / LLM
+mistralai>=1.0
+
+# Speech-to-Text
+SpeechRecognition>=3.10
+pydub>=0.25
+
+# Text-to-Speech
+gTTS>=2.5
+
+# HTTP
+requests>=2.31
+
+# Testing
+pytest>=8.0
