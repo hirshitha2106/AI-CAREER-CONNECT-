@@ -25,3 +25,6 @@ pytest>=8.0
 
 #production 
 gunicorn>=22.0
+
+# Database driver (PostgreSQL for Render)
+psycopg2-binary>=2.9
