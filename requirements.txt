@@ -22,3 +22,6 @@ requests>=2.31
 
 # Testing
 pytest>=8.0
+
+#production 
+gunicoren==23.0,*
